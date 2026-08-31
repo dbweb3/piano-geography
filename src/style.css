@@ -33,6 +33,13 @@
 
 * { box-sizing: border-box; }
 
+/*
+ * The UA sheet's [hidden] rule is a bare attribute selector, so any class that
+ * sets `display` outruns it — .modes and .settings__group both do, and both are
+ * toggled with the hidden property. Win that fight once, here.
+ */
+[hidden] { display: none !important; }
+
 body {
   margin: 0;
   background: var(--bg);
@@ -96,6 +103,54 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-dim);
+}
+
+/* ---------------------------------------------------------- trainer tabs */
+
+/*
+ * Underlined tabs, deliberately a different shape from the pill-shaped mode
+ * toggle below them, so the hierarchy reads: trainer first, then its mode.
+ */
+.trainers {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-bottom: 1px solid var(--border);
+}
+
+.trainers__tab {
+  position: relative;
+  flex: 1;
+  padding: 9px 8px 10px;
+  text-align: center;
+  cursor: pointer;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+
+.trainers__tab input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.trainers__tab:hover { color: var(--text); }
+
+.trainers__tab:has(input:checked) {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.trainers__tab:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 6px;
 }
 
 /* ------------------------------------------------------- question-type toggle */
@@ -191,6 +246,12 @@ body {
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.02em;
+}
+
+/* "Minor 3rd ↑" needs far more room than "C♯". */
+.prompt__subject--compact {
+  font-size: clamp(1.6rem, 6.5vw, 2.5rem);
+  letter-spacing: -0.01em;
 }
 
 /* ---------------------------------------------------------------- keyboard */
@@ -462,8 +523,43 @@ kbd {
 .settings__form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
+
+.settings__group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  min-inline-size: 0;
+}
+
+.settings__legend {
+  padding: 0 6px;
+  font-size: 0.76rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+
+.settings__hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.settings__checks {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+/* Push the semitone count to the right so the names line up as a column. */
+.settings__checks .check small { margin-left: auto; }
 
 .field {
   display: flex;
