@@ -1,9 +1,13 @@
 /**
  * Renders an interactive piano keyboard. White keys sit in a flex row; black
  * keys are overlaid on top, positioned at the seams between them.
+ *
+ * The keys carry no printed octave markers: finding your place is meant to
+ * come from reading the groups of two and three black keys, which is the skill
+ * the quiz is drilling. `setLabels` can print note names as an opt-in aid.
  */
 
-import { isBlackKey, isWhiteKey, noteName, octaveOf, pitchClass } from './notes.js';
+import { isBlackKey, isWhiteKey, noteName, pitchClass } from './notes.js';
 import type { Accidental } from './notes.js';
 
 export type KeyMark = 'prompt' | 'correct' | 'wrong';
@@ -88,14 +92,6 @@ export class Keyboard {
     const label = document.createElement('span');
     label.className = 'key__label';
     key.append(label);
-
-    // Mark every C so the eye has an anchor, the way the black-key groups do.
-    if (pitchClass(midi) === 0) {
-      const anchor = document.createElement('span');
-      anchor.className = 'key__anchor';
-      anchor.textContent = `C${octaveOf(midi)}`;
-      key.append(anchor);
-    }
 
     this.keyElements.set(midi, key);
     return key;

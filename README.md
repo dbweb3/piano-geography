@@ -19,6 +19,14 @@ Answering plays the note, so you hear what you just identified. A wrong answer
 gets a short buzz, then the note you were actually asked for — the correct key
 stays highlighted until you move on.
 
+### The keyboard is deliberately unlabelled
+
+There are no octave markers printed on the keys. Finding your place is supposed
+to come from reading the **groups of two and three black keys** — that is the
+skill being drilled, and a "C4" printed under every C hands it straight over.
+If you are still learning the layout, turn on *Print note names on the keys* as
+a temporary scaffold, then turn it back off.
+
 ## Settings
 
 - **Quiz mode** — one direction or mixed.

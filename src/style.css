@@ -195,19 +195,12 @@ body {
   pointer-events: none;
 }
 
-.key__anchor {
-  font-size: 0.62rem;
-  color: var(--text-dim);
-  pointer-events: none;
-}
-
 .keyboard--labelled .key--black .key__label { font-size: 0.62rem; }
 
 /* Reveal states. Colour wins over the base key colour in both key kinds. */
 .key[data-mark='prompt'] { background: var(--prompt); color: #16161a; }
 .key[data-mark='correct'] { background: var(--correct); color: #fff; }
 .key[data-mark='wrong'] { background: var(--wrong); color: #fff; }
-.key[data-mark] .key__anchor { color: inherit; opacity: 0.75; }
 
 .key[data-mark='prompt'] { animation: pulse 1.1s ease-in-out infinite; }
 
