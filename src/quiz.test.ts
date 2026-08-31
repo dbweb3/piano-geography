@@ -125,8 +125,8 @@ describe('checkAnswer', () => {
   };
 
   it('grades a named key by pitch class', () => {
-    expect(checkAnswer(nameTheKey, 1, settings()).correct).toBe(true);
-    expect(checkAnswer(nameTheKey, 2, settings()).correct).toBe(false);
+    expect(checkAnswer(nameTheKey, 1).correct).toBe(true);
+    expect(checkAnswer(nameTheKey, 2).correct).toBe(false);
   });
 
   it('accepts either enharmonic spelling of the same key', () => {
@@ -134,30 +134,28 @@ describe('checkAnswer', () => {
     const cSharpAndDFlat = choicesFor(true).filter((c) => c.pitchClass === 1);
     expect(cSharpAndDFlat).toHaveLength(2);
     for (const choice of cSharpAndDFlat) {
-      expect(checkAnswer(nameTheKey, choice.pitchClass, settings()).correct).toBe(true);
+      expect(checkAnswer(nameTheKey, choice.pitchClass).correct).toBe(true);
     }
   });
 
-  it('accepts any octave when the exact octave is not required', () => {
-    const config = settings({ requireOctave: false });
-    expect(checkAnswer(findTheNote, 73, config).correct).toBe(true); // C#5
-    expect(checkAnswer(findTheNote, 49, config).correct).toBe(true); // C#3
-    expect(checkAnswer(findTheNote, 74, config).correct).toBe(false); // D5
+  it('accepts the right pitch class in any octave', () => {
+    expect(checkAnswer(findTheNote, 61).correct).toBe(true); // C#4, the exact key
+    expect(checkAnswer(findTheNote, 73).correct).toBe(true); // C#5
+    expect(checkAnswer(findTheNote, 49).correct).toBe(true); // C#3
   });
 
-  it('demands the exact key when the octave is required', () => {
-    const config = settings({ requireOctave: true });
-    expect(checkAnswer(findTheNote, 61, config).correct).toBe(true);
-    expect(checkAnswer(findTheNote, 73, config).correct).toBe(false);
+  it('rejects a different pitch class, however close', () => {
+    expect(checkAnswer(findTheNote, 62).correct).toBe(false); // D4, the next key up
+    expect(checkAnswer(findTheNote, 74).correct).toBe(false); // D5
   });
 
-  it('sounds the key the user played when they are right', () => {
-    const result = checkAnswer(findTheNote, 73, settings({ requireOctave: false }));
+  it('sounds the key the student played when they are right', () => {
+    const result = checkAnswer(findTheNote, 73);
     expect(result).toMatchObject({ correct: true, correctMidi: 73, answeredMidi: 73 });
   });
 
   it('sounds the target note when they are wrong', () => {
-    const result = checkAnswer(findTheNote, 74, settings({ requireOctave: false }));
+    const result = checkAnswer(findTheNote, 74);
     expect(result).toMatchObject({ correct: false, correctMidi: 61, answeredMidi: 74 });
   });
 });

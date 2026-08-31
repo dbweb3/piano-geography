@@ -198,7 +198,13 @@ body {
 .keyboard {
   position: relative;
   width: 100%;
-  aspect-ratio: 4.2 / 1;
+  /*
+   * Paired with VISIBLE_SPANS in main.ts. Three octaves is 21 white keys, so
+   * 21 / 4.9 keeps a white key at roughly 1:4.9 — close enough to a real one
+   * to read correctly. The narrow breakpoint shows two octaves (14 whites) and
+   * uses 14 / 4.9, so an individual key is the exact same shape either way.
+   */
+  aspect-ratio: 4.3 / 1;
   min-height: 150px;
   user-select: none;
   touch-action: manipulation;
@@ -489,8 +495,19 @@ kbd {
 .check input { width: 17px; height: 17px; accent-color: var(--accent); }
 .check small { color: var(--text-dim); }
 
+/*
+ * Each ratio is (white keys in the span) / 4.9, so a key holds its shape as
+ * the span steps down. Must track MEDIUM_BREAKPOINT / PHONE_BREAKPOINT.
+ */
+@media (max-width: 699.98px) {
+  .keyboard { aspect-ratio: 2.86 / 1; } /* 14 whites */
+}
+
+@media (max-width: 479.98px) {
+  .keyboard { aspect-ratio: 1.43 / 1; } /* 7 whites */
+}
+
 @media (max-width: 520px) {
-  .keyboard { aspect-ratio: 2.6 / 1; }
   .answer { min-width: 44px; padding: 11px 8px; }
   .modes__option { padding: 7px 4px; }
   .modes__option span { font-size: 0.84rem; }

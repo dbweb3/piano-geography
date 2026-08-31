@@ -50,19 +50,14 @@ export function loadSettings(): QuizSettings {
   if (typeof stored.accidentals === 'string' && ACCIDENTALS.has(stored.accidentals)) {
     settings.accidentals = stored.accidentals as QuizSettings['accidentals'];
   }
-  for (const key of ['includeBlackKeys', 'requireOctave', 'sound', 'playPromptAudio', 'showLabels'] as const) {
+  for (const key of ['includeBlackKeys', 'sound', 'playPromptAudio', 'showLabels'] as const) {
     if (typeof stored[key] === 'boolean') settings[key] = stored[key];
   }
-  if (isMidi(stored.lowMidi) && isMidi(stored.highMidi) && stored.lowMidi < stored.highMidi) {
-    settings.lowMidi = stored.lowMidi;
-    settings.highMidi = stored.highMidi;
-  }
+  // lowMidi/highMidi are intentionally not restored. The visible span is now
+  // derived from the viewport so key proportions stay constant, and honouring
+  // a range saved by an older build would bring back the squashed keyboard.
 
   return settings;
-}
-
-function isMidi(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 21 && value <= 108;
 }
 
 export function saveSettings(settings: QuizSettings): void {

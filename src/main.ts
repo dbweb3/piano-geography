@@ -18,12 +18,32 @@ import {
 } from './quiz.js';
 import { loadBestStreak, loadSettings, saveBestStreak, saveSettings } from './settings.js';
 
-const RANGE_PRESETS: Array<{ id: string; label: string; low: number; high: number }> = [
-  { id: 'c4-b4', label: 'One octave · C4–B4', low: 60, high: 71 },
-  { id: 'c4-c6', label: 'Two octaves · C4–C6', low: 60, high: 84 },
-  { id: 'c3-c6', label: 'Three octaves · C3–C6', low: 48, high: 84 },
-  { id: 'c2-c7', label: 'Five octaves · C2–C7', low: 36, high: 96 },
-];
+/**
+ * How much keyboard is on screen. A user-chosen range meant the keys were
+ * stretched at one octave and cramped at five, so the span is fixed instead
+ * and only steps down on narrow screens — where three octaves would leave the
+ * black keys too thin to hit. Both spans end at B5, and the CSS pairs each
+ * with an aspect ratio that keeps an individual key the same shape either way.
+ */
+const VISIBLE_SPANS = {
+  wide: { low: 48, high: 83 }, // C3–B5, three octaves
+  medium: { low: 60, high: 83 }, // C4–B5, two octaves
+  phone: { low: 60, high: 71 }, // C4–B4, one octave
+} as const;
+
+/**
+ * Widths at which the span steps down, chosen by how wide a black key ends up:
+ * three octaves on a phone leaves them around 16px, too narrow to hit.
+ * The matching aspect ratios live in style.css and must move with these.
+ */
+const MEDIUM_BREAKPOINT = 700;
+const PHONE_BREAKPOINT = 480;
+
+function spanForViewport(): { low: number; high: number } {
+  const width = window.innerWidth;
+  if (width >= MEDIUM_BREAKPOINT) return VISIBLE_SPANS.wide;
+  return width >= PHONE_BREAKPOINT ? VISIBLE_SPANS.medium : VISIBLE_SPANS.phone;
+}
 
 /** Time to admire a correct answer before moving on, in ms. */
 const AUTO_ADVANCE_MS = 950;
@@ -40,6 +60,9 @@ class App {
   private question: Question | null = null;
   private answered = false;
   private advanceTimer: number | null = null;
+  private resizeTimer: number | null = null;
+  /** The last graded answer, kept so a re-render can restore the reveal. */
+  private lastAnswer: { value: number; correct: boolean } | null = null;
 
   private readonly audio = new AudioEngine();
   private readonly keyboard: Keyboard;
@@ -69,7 +92,7 @@ class App {
 
     this.audio.enabled = this.settings.sound;
 
-    this.buildRangeOptions();
+    this.syncSettingsForm();
     this.syncModeToggle();
     this.el.next.addEventListener('click', () => this.nextQuestion());
     this.el.replay.addEventListener('click', () => this.replay());
@@ -84,11 +107,13 @@ class App {
     });
     this.el.modeToggle.addEventListener('change', () => this.applyModeToggle());
     document.addEventListener('keydown', (event) => this.onKeydown(event));
+    window.addEventListener('resize', () => this.onResize());
 
     // Any interaction is a valid gesture to unlock audio.
     document.addEventListener('pointerdown', () => void this.audio.resume(), { once: true });
     document.addEventListener('keydown', () => void this.audio.resume(), { once: true });
 
+    this.applyViewportSpan();
     this.renderKeyboard();
     this.renderStats();
     this.nextQuestion();
@@ -99,6 +124,7 @@ class App {
   private nextQuestion(): void {
     this.clearAdvanceTimer();
     this.answered = false;
+    this.lastAnswer = null;
     this.question = createQuestion(this.settings, Math.random, this.question?.midi ?? null);
     this.keyboard.clearMarks();
     this.el.feedback.textContent = '';
@@ -114,20 +140,17 @@ class App {
       this.keyboard.setInteractive(false);
       this.renderAnswerButtons(question);
     } else {
-      const target = noteName(question.midi, {
-        accidental: question.accidental,
-        withOctave: this.settings.requireOctave,
-      });
-      this.el.instruction.textContent = this.settings.requireOctave
-        ? 'Play this exact note.'
-        : 'Play this note — any octave.';
+      const target = noteName(question.midi, { accidental: question.accidental });
+      this.el.instruction.textContent = 'Play this note — any octave.';
       this.el.subject.textContent = target;
       this.el.subject.hidden = false;
       this.el.answers.replaceChildren();
       this.keyboard.setInteractive(true);
     }
 
-    this.el.replay.classList.toggle('is-invisible', !this.settings.playPromptAudio);
+    // Reserved space is only needed for controls that come and go per
+    // question; this one tracks a setting, so it leaves the flow entirely.
+    this.el.replay.hidden = !this.settings.playPromptAudio;
     if (this.settings.playPromptAudio) {
       this.audio.playNote(question.midi);
     }
@@ -191,7 +214,8 @@ class App {
     this.answered = true;
     this.keyboard.setInteractive(false);
 
-    const result = checkAnswer(question, answer, this.settings);
+    const result = checkAnswer(question, answer);
+    this.lastAnswer = { value: answer, correct: result.correct };
     this.stats = recordAnswer(this.stats, result.correct);
     saveBestStreak(this.stats.bestStreak);
     this.renderStats();
@@ -231,13 +255,10 @@ class App {
       return;
     }
 
+    // Light every key that would have been accepted, then the one played, so
+    // the wrong key stays legible on top of the correct ones.
+    this.keyboard.markPitchClass(pitchClass(question.midi), 'correct');
     this.keyboard.mark(answer, 'wrong');
-    if (this.settings.requireOctave) {
-      this.keyboard.mark(question.midi, 'correct');
-    } else {
-      this.keyboard.markPitchClass(pitchClass(question.midi), 'correct');
-      this.keyboard.mark(answer, 'wrong');
-    }
   }
 
   private markAnswerButtons(question: Question, answer: number, correct: boolean): void {
@@ -256,26 +277,23 @@ class App {
     correct: boolean,
     spelling: Accidental,
   ): string {
-    const target = noteName(question.midi, { accidental: question.accidental, withOctave: true });
+    // Octave numbers are left out throughout: the drill is pitch class against
+    // key position, and "C♯4" invites counting octaves instead of reading the
+    // black-key groups.
+    const target = fullNoteName(question.midi, false);
 
     if (correct) {
       // Name both spellings of a black key, so the equivalence is stated
       // outright rather than left for the student to infer.
-      return `Correct — ${fullNoteName(question.midi)}.`;
+      return `Correct — ${target}.`;
     }
 
     if (question.kind === 'name-the-key') {
-      const picked = pitchClassName(answer, spelling);
-      return `Not quite — you picked ${picked}, but that key is ${fullNoteName(question.midi)}.`;
+      return `Not quite — you picked ${pitchClassName(answer, spelling)}, but that key is ${target}.`;
     }
 
-    const played = noteName(answer, { accidental: question.accidental, withOctave: true });
-    if (this.settings.requireOctave) {
-      return `Not quite — you played ${played}. ${target} is highlighted.`;
-    }
-    // Every matching key is lit, so name the note rather than one octave of it.
-    const pitch = pitchClassName(pitchClass(question.midi), question.accidental);
-    return `Not quite — you played ${played}. Every ${pitch} is highlighted.`;
+    const played = pitchClassName(pitchClass(answer), question.accidental);
+    return `Not quite — you played ${played}. Every ${target} is highlighted.`;
   }
 
   private replay(): void {
@@ -305,6 +323,46 @@ class App {
       this.settings.showLabels,
       this.settings.accidentals === 'flats' ? 'flat' : 'sharp',
     );
+  }
+
+  /** Point the settings at the span this viewport should show. */
+  private applyViewportSpan(): boolean {
+    const span = spanForViewport();
+    if (span.low === this.settings.lowMidi && span.high === this.settings.highMidi) return false;
+    this.settings.lowMidi = span.low;
+    this.settings.highMidi = span.high;
+    return true;
+  }
+
+  private onResize(): void {
+    if (this.resizeTimer !== null) clearTimeout(this.resizeTimer);
+    // Phones fire resize as the address bar slides; only a span change matters.
+    this.resizeTimer = window.setTimeout(() => {
+      this.resizeTimer = null;
+      if (!this.applyViewportSpan()) return;
+      this.renderKeyboard();
+      this.restoreMarks();
+    }, 150);
+  }
+
+  /**
+   * Re-render wipes the key marks, so put back whatever the current question
+   * had on screen rather than interrupting it.
+   */
+  private restoreMarks(): void {
+    const question = this.question;
+    if (!question) return;
+
+    if (!this.answered) {
+      if (question.kind === 'name-the-key') this.keyboard.mark(question.midi, 'prompt');
+      this.keyboard.setInteractive(question.kind === 'find-the-note');
+      return;
+    }
+
+    this.keyboard.setInteractive(false);
+    if (this.lastAnswer) {
+      this.revealOnKeyboard(question, this.lastAnswer.value, this.lastAnswer.correct);
+    }
   }
 
   private clearAdvanceTimer(): void {
@@ -339,64 +397,32 @@ class App {
 
   // ---------------------------------------------------------------- settings
 
-  private buildRangeOptions(): void {
-    const select = this.el.settingsForm.elements.namedItem('range') as HTMLSelectElement;
-    select.replaceChildren(
-      ...RANGE_PRESETS.map((preset) => {
-        const option = document.createElement('option');
-        option.value = preset.id;
-        option.textContent = preset.label;
-        return option;
-      }),
-    );
-    this.syncSettingsForm();
-  }
-
   private syncSettingsForm(): void {
     const form = this.el.settingsForm;
     const fields = form.elements;
     (fields.namedItem('accidentals') as HTMLSelectElement).value = this.settings.accidentals;
 
-    const preset =
-      RANGE_PRESETS.find(
-        (p) => p.low === this.settings.lowMidi && p.high === this.settings.highMidi,
-      ) ?? RANGE_PRESETS[2]!;
-    (fields.namedItem('range') as HTMLSelectElement).value = preset.id;
-
-    for (const key of ['includeBlackKeys', 'requireOctave', 'sound', 'playPromptAudio', 'showLabels'] as const) {
+    for (const key of ['includeBlackKeys', 'sound', 'playPromptAudio', 'showLabels'] as const) {
       (fields.namedItem(key) as HTMLInputElement).checked = this.settings[key];
     }
   }
 
   private applySettingsForm(): void {
     const fields = this.el.settingsForm.elements;
-    const previousRange = [this.settings.lowMidi, this.settings.highMidi] as const;
 
     this.settings.accidentals = (fields.namedItem('accidentals') as HTMLSelectElement)
       .value as QuizSettings['accidentals'];
 
-    const presetId = (fields.namedItem('range') as HTMLSelectElement).value;
-    const preset = RANGE_PRESETS.find((p) => p.id === presetId);
-    if (preset) {
-      this.settings.lowMidi = preset.low;
-      this.settings.highMidi = preset.high;
-    }
-
-    for (const key of ['includeBlackKeys', 'requireOctave', 'sound', 'playPromptAudio', 'showLabels'] as const) {
+    for (const key of ['includeBlackKeys', 'sound', 'playPromptAudio', 'showLabels'] as const) {
       this.settings[key] = (fields.namedItem(key) as HTMLInputElement).checked;
     }
 
     this.audio.enabled = this.settings.sound;
     saveSettings(this.settings);
-
-    if (previousRange[0] !== this.settings.lowMidi || previousRange[1] !== this.settings.highMidi) {
-      this.renderKeyboard();
-    } else {
-      this.keyboard.setLabels(
-        this.settings.showLabels,
-        this.settings.accidentals === 'flats' ? 'flat' : 'sharp',
-      );
-    }
+    this.keyboard.setLabels(
+      this.settings.showLabels,
+      this.settings.accidentals === 'flats' ? 'flat' : 'sharp',
+    );
     this.nextQuestion();
   }
 

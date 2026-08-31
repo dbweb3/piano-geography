@@ -12,7 +12,7 @@ synthesized in the browser with the Web Audio API.
 | Mode | Prompt | You answer by |
 | --- | --- | --- |
 | **Key given** | A key lights up on the keyboard | Picking the note name from the menu |
-| **Note given** | A note name is displayed | Clicking that key on the keyboard |
+| **Note given** | A note name is displayed | Clicking that key in *any* octave |
 | **Mixed** | Either of the above, at random | — |
 
 A segmented toggle above the keyboard switches between the three; the choice is
@@ -31,6 +31,32 @@ names both (*"Correct — D♯5 / E♭5"*), because the fact that the two names
 describe one key is part of what there is to learn. The menu ends up mirroring
 the keyboard above it: one button per white key, a joined pair per black key.
 
+### Octaves do not count
+
+The quiz is about pitch class against key position, so *Note given* accepts a C
+anywhere on the keyboard, and nothing in the interface carries an octave
+number — not the prompts, not the feedback, not the keys. Asking for "C4"
+specifically would reward counting octaves up from the end of the keyboard,
+which is a different (and less useful) skill than seeing a key and knowing it
+is a C.
+
+### How much keyboard you see is fixed
+
+The visible span is not a setting. A user-chosen range meant the keys came out
+stretched at one octave and cramped at five, so the app picks the span from the
+viewport instead and pairs each with a matching aspect ratio, which holds an
+individual key at roughly 1:5 — near enough to a real one — at every size:
+
+| Viewport | Span | White keys |
+| --- | --- | --- |
+| ≥ 700px | C3–B5, three octaves | 21 |
+| 480–700px | C4–B5, two octaves | 14 |
+| < 480px | C4–B4, one octave | 7 |
+
+Questions are drawn from whatever is on screen, so the pool follows the
+keyboard. The breakpoints live in `VISIBLE_SPANS` in `src/main.ts` and their
+aspect ratios in `src/style.css`; the two have to move together.
+
 ### The keyboard is deliberately unlabelled
 
 There are no octave markers printed on the keys. Finding your place is supposed
@@ -44,11 +70,8 @@ a temporary scaffold, then turn it back off.
 - **Black keys spelled as** — sharps (C♯), flats (D♭), or a random mix. This
   governs where only one name fits: *Note given* prompts and the printed key
   labels. It does not narrow the answer menu, which always offers both.
-- **Keyboard range** — one, two, three, or five octaves.
 - **Include black keys** — turn off to drill the naturals only.
-- **Require the exact octave** — in *Find the note*, demand C4 specifically
-  rather than accepting any C.
-- **Play the note when the question appears** — turns *Name the key* into an
+- **Play the note when the question appears** — turns *Key given* into an
   ear-plus-eye exercise, and adds a "Hear it again" button.
 - **Print note names on the keys** — a practice aid for when you are still
   learning the layout.

@@ -59,7 +59,7 @@
       <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
 
       <div class="controls">
-        <button id="replay" type="button" class="ghost is-invisible">Hear it again</button>
+        <button id="replay" type="button" class="ghost" hidden>Hear it again</button>
         <button id="next" type="button" class="primary is-invisible">Next</button>
         <button id="reset" type="button" class="ghost">Reset score</button>
       </div>
@@ -87,18 +87,9 @@
           </select>
         </label>
 
-        <label class="field">
-          <span class="field__label">Keyboard range</span>
-          <select name="range"></select>
-        </label>
-
         <label class="check">
           <input type="checkbox" name="includeBlackKeys" />
           <span>Include black keys</span>
-        </label>
-        <label class="check">
-          <input type="checkbox" name="requireOctave" />
-          <span>Require the exact octave <small>(Find the note)</small></span>
         </label>
         <label class="check">
           <input type="checkbox" name="sound" />

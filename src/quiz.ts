@@ -26,10 +26,10 @@ export interface QuizSettings {
   accidentals: AccidentalStyle;
   includeBlackKeys: boolean;
   /**
-   * find-the-note only: whether the exact octave must be clicked, or any key
-   * with the right letter counts.
+   * The stretch of keyboard on screen, which is also the pool questions are
+   * drawn from. Set from the viewport rather than by the user, so key
+   * proportions stay constant — see VISIBLE_SPANS in main.ts.
    */
-  requireOctave: boolean;
   lowMidi: number;
   highMidi: number;
   sound: boolean;
@@ -43,9 +43,8 @@ export const DEFAULT_SETTINGS: QuizSettings = {
   mode: 'mixed',
   accidentals: 'sharps',
   includeBlackKeys: true,
-  requireOctave: false,
   lowMidi: 48, // C3
-  highMidi: 84, // C6
+  highMidi: 83, // B5
   sound: true,
   playPromptAudio: false,
   showLabels: false,
@@ -147,13 +146,11 @@ export function createQuestion(
 /**
  * Grade an answer. For `name-the-key` the answer is a pitch class (which button
  * was pressed) — either spelling of a black key grades the same, since they
- * name one key. For `find-the-note` it is the MIDI number of the key clicked.
+ * name one key. For `find-the-note` it is the MIDI number of the key clicked,
+ * and any octave counts: the skill being drilled is pitch class against key
+ * position, not counting octaves up the keyboard.
  */
-export function checkAnswer(
-  question: Question,
-  answer: number,
-  settings: QuizSettings,
-): AnswerResult {
+export function checkAnswer(question: Question, answer: number): AnswerResult {
   if (question.kind === 'name-the-key') {
     return {
       correct: pitchClass(answer) === pitchClass(question.midi),
@@ -162,9 +159,7 @@ export function checkAnswer(
     };
   }
 
-  const correct = settings.requireOctave
-    ? answer === question.midi
-    : pitchClass(answer) === pitchClass(question.midi);
+  const correct = pitchClass(answer) === pitchClass(question.midi);
 
   return {
     correct,
