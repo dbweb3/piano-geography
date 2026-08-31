@@ -102,13 +102,23 @@ npm run preview  # serve the built bundle
 
 ### Deploying
 
-`npm run build` emits a fully static `dist/` that can be served from anywhere.
-For a GitHub Pages *project* site the app lives under a subpath, so build with
-the base path set:
+`npm run build` emits a fully static `dist/` that can be served from anywhere —
+no server, no runtime dependencies.
+
+`.github/workflows/deploy.yml` publishes it to GitHub Pages on every push to
+`main`. It needs Pages switched on once: **Settings → Pages → Build and
+deployment → Source: GitHub Actions**. The site then serves from
+`https://dbweb3.github.io/piano-geography/`.
+
+A project site lives under a subpath, which the workflow passes as `BASE_PATH`.
+To reproduce that build locally:
 
 ```sh
-BASE_PATH=/piano-geography/ npm run build
+BASE_PATH=/piano-geography/ npm run build && npm run preview
 ```
+
+Serving from a domain root (a custom domain, or any other static host) needs no
+base path at all — plain `npm run build` is correct there.
 
 ## How it is put together
 
