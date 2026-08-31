@@ -1,0 +1,89 @@
+# Piano Geography
+
+A browser quiz for learning your way around the piano keyboard. It drills the
+mapping between a key's *position* and its *name*, in both directions, and
+checks every answer by ear as well as on screen.
+
+No build artifacts to host, no audio files to download: the notes are
+synthesized in the browser with the Web Audio API.
+
+## The two drills
+
+| Mode | Prompt | You answer by |
+| --- | --- | --- |
+| **Name the key** | A key lights up on the keyboard | Picking the note name from the buttons |
+| **Find the note** | A note name is displayed | Clicking that key on the keyboard |
+| **Mixed** | Either of the above, at random | — |
+
+Answering plays the note, so you hear what you just identified. A wrong answer
+gets a short buzz, then the note you were actually asked for — the correct key
+stays highlighted until you move on.
+
+## Settings
+
+- **Quiz mode** — one direction or mixed.
+- **Black keys spelled as** — sharps (C♯), flats (D♭), or a random mix, so you
+  learn that they name the same key.
+- **Keyboard range** — one, two, three, or five octaves.
+- **Include black keys** — turn off to drill the naturals only.
+- **Require the exact octave** — in *Find the note*, demand C4 specifically
+  rather than accepting any C.
+- **Play the note when the question appears** — turns *Name the key* into an
+  ear-plus-eye exercise, and adds a "Hear it again" button.
+- **Print note names on the keys** — a practice aid for when you are still
+  learning the layout.
+
+Settings and your best streak persist in `localStorage`.
+
+## Keyboard shortcuts
+
+- <kbd>A</kbd>–<kbd>G</kbd> — answer with that natural note (*Name the key*).
+- <kbd>Enter</kbd> or <kbd>Space</kbd> — next question, once the current one is
+  answered.
+
+## Running it
+
+```sh
+npm install
+npm run dev      # dev server with hot reload
+```
+
+Other scripts:
+
+```sh
+npm test         # unit tests for the note and quiz logic
+npm run typecheck
+npm run build    # typecheck, then bundle to dist/
+npm run preview  # serve the built bundle
+```
+
+### Deploying
+
+`npm run build` emits a fully static `dist/` that can be served from anywhere.
+For a GitHub Pages *project* site the app lives under a subpath, so build with
+the base path set:
+
+```sh
+BASE_PATH=/piano-geography/ npm run build
+```
+
+## How it is put together
+
+Everything is keyed on MIDI note numbers — middle C is 60, A440 is 69 — which
+makes octave arithmetic and enharmonic spelling fall out of simple modular
+arithmetic.
+
+| File | Responsibility |
+| --- | --- |
+| `src/notes.ts` | Pitch model: names, octaves, frequencies, parsing |
+| `src/quiz.ts` | Question generation, grading, streaks — no DOM, no audio |
+| `src/audio.ts` | Web Audio synthesis: additive tones with decaying partials |
+| `src/keyboard.ts` | Renders the keyboard and reports key presses |
+| `src/settings.ts` | `localStorage` persistence, with validation on read |
+| `src/main.ts` | Wires the above to the DOM |
+
+`quiz.ts` and `notes.ts` are deliberately free of browser APIs, which is what
+makes them straightforward to unit test — `createQuestion` and
+`resolveAccidental` both take an injectable random source.
+
+There are no runtime dependencies.
