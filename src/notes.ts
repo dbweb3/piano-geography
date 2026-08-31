@@ -67,6 +67,17 @@ export function bothNames(pc: number): string {
   return sharp === flat ? sharp : `${sharp} / ${flat}`;
 }
 
+/**
+ * Every name a key answers to, e.g. "C♯4 / D♭4" for a black key and "E4" for a
+ * white one. Used when confirming an answer, so the equivalence is stated
+ * rather than implied.
+ */
+export function fullNoteName(midi: number, withOctave = true): string {
+  const sharp = noteName(midi, { accidental: 'sharp', withOctave });
+  const flat = noteName(midi, { accidental: 'flat', withOctave });
+  return sharp === flat ? sharp : `${sharp} / ${flat}`;
+}
+
 /** Resolve an `AccidentalStyle` setting into the spelling for one question. */
 export function resolveAccidental(style: AccidentalStyle, random: () => number = Math.random): Accidental {
   if (style === 'sharps') return 'sharp';

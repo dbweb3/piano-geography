@@ -10,7 +10,7 @@ import {
   type Question,
   type QuizSettings,
 } from './quiz.js';
-import { isWhiteKey } from './notes.js';
+import { isWhiteKey, pitchClassName } from './notes.js';
 
 function settings(overrides: Partial<QuizSettings> = {}): QuizSettings {
   return { ...DEFAULT_SETTINGS, ...overrides };
@@ -23,14 +23,34 @@ function sequence(values: number[]): () => number {
 }
 
 describe('choicesFor', () => {
-  it('offers all twelve pitch classes with black keys on', () => {
-    expect(choicesFor(true)).toHaveLength(12);
+  it('offers seven naturals plus both spellings of each black key', () => {
+    const choices = choicesFor(true);
+    expect(choices).toHaveLength(17);
+    expect(choices.filter((c) => c.enharmonic)).toHaveLength(10);
+  });
+
+  it('pairs the two spellings of a black key on the same pitch class', () => {
+    const choices = choicesFor(true);
+    const cSharpAndDFlat = choices.filter((c) => c.pitchClass === 1);
+    expect(cSharpAndDFlat.map((c) => c.accidental)).toEqual(['sharp', 'flat']);
+    expect(
+      cSharpAndDFlat.map((c) => pitchClassName(c.pitchClass, c.accidental)),
+    ).toEqual(['C♯', 'D♭']);
+  });
+
+  it('keeps the menu in chromatic order, each pair adjacent', () => {
+    const names = choicesFor(true).map((c) => pitchClassName(c.pitchClass, c.accidental));
+    expect(names).toEqual([
+      'C', 'C♯', 'D♭', 'D', 'D♯', 'E♭', 'E', 'F',
+      'F♯', 'G♭', 'G', 'G♯', 'A♭', 'A', 'A♯', 'B♭', 'B',
+    ]);
   });
 
   it('offers only the seven naturals with black keys off', () => {
     const choices = choicesFor(false);
-    expect(choices).toEqual([0, 2, 4, 5, 7, 9, 11]);
-    expect(choices.every(isWhiteKey)).toBe(true);
+    expect(choices.map((c) => c.pitchClass)).toEqual([0, 2, 4, 5, 7, 9, 11]);
+    expect(choices.every((c) => isWhiteKey(c.pitchClass))).toBe(true);
+    expect(choices.some((c) => c.enharmonic)).toBe(false);
   });
 });
 
@@ -107,6 +127,15 @@ describe('checkAnswer', () => {
   it('grades a named key by pitch class', () => {
     expect(checkAnswer(nameTheKey, 1, settings()).correct).toBe(true);
     expect(checkAnswer(nameTheKey, 2, settings()).correct).toBe(false);
+  });
+
+  it('accepts either enharmonic spelling of the same key', () => {
+    // Both buttons for C♯/D♭ carry pitch class 1, so either grades correct.
+    const cSharpAndDFlat = choicesFor(true).filter((c) => c.pitchClass === 1);
+    expect(cSharpAndDFlat).toHaveLength(2);
+    for (const choice of cSharpAndDFlat) {
+      expect(checkAnswer(nameTheKey, choice.pitchClass, settings()).correct).toBe(true);
+    }
   });
 
   it('accepts any octave when the exact octave is not required', () => {

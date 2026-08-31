@@ -11,13 +11,25 @@ synthesized in the browser with the Web Audio API.
 
 | Mode | Prompt | You answer by |
 | --- | --- | --- |
-| **Name the key** | A key lights up on the keyboard | Picking the note name from the buttons |
-| **Find the note** | A note name is displayed | Clicking that key on the keyboard |
+| **Key given** | A key lights up on the keyboard | Picking the note name from the menu |
+| **Note given** | A note name is displayed | Clicking that key on the keyboard |
 | **Mixed** | Either of the above, at random | — |
+
+A segmented toggle above the keyboard switches between the three; the choice is
+remembered between sessions.
 
 Answering plays the note, so you hear what you just identified. A wrong answer
 gets a short buzz, then the note you were actually asked for — the correct key
 stays highlighted until you move on.
+
+### Both names of a black key are always on offer
+
+In *Key given* rounds the answer menu lists **seventeen** options, not twelve:
+the seven naturals, plus both spellings of each black key as a joined pair —
+`C♯ D♭`, `D♯ E♭`, and so on. Either one grades as correct, and the confirmation
+names both (*"Correct — D♯5 / E♭5"*), because the fact that the two names
+describe one key is part of what there is to learn. The menu ends up mirroring
+the keyboard above it: one button per white key, a joined pair per black key.
 
 ### The keyboard is deliberately unlabelled
 
@@ -29,9 +41,9 @@ a temporary scaffold, then turn it back off.
 
 ## Settings
 
-- **Quiz mode** — one direction or mixed.
-- **Black keys spelled as** — sharps (C♯), flats (D♭), or a random mix, so you
-  learn that they name the same key.
+- **Black keys spelled as** — sharps (C♯), flats (D♭), or a random mix. This
+  governs where only one name fits: *Note given* prompts and the printed key
+  labels. It does not narrow the answer menu, which always offers both.
 - **Keyboard range** — one, two, three, or five octaves.
 - **Include black keys** — turn off to drill the naturals only.
 - **Require the exact octave** — in *Find the note*, demand C4 specifically

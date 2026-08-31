@@ -18,7 +18,11 @@ export type QuestionKind = 'name-the-key' | 'find-the-note';
 export interface QuizSettings {
   /** Which direction(s) to drill. `mixed` picks one at random per question. */
   mode: QuizMode;
-  /** How black keys are spelled in prompts and answer buttons. */
+  /**
+   * How a black key is spelled when only one name can be shown: find-the-note
+   * prompts, and the optional printed key labels. The name-the-key answer menu
+   * always offers both spellings, so this does not narrow it.
+   */
   accidentals: AccidentalStyle;
   includeBlackKeys: boolean;
   /**
@@ -53,8 +57,20 @@ export interface Question {
   midi: number;
   /** Spelling to use for this question's black key, if it is one. */
   accidental: Accidental;
-  /** Pitch classes offered as answer buttons (name-the-key only). */
-  choices: number[];
+  /** Buttons offered in the answer menu (name-the-key only). */
+  choices: AnswerChoice[];
+}
+
+/**
+ * One button in the answer menu. A black key contributes two choices — its
+ * sharp name and its flat name — which are equally correct; naming both is the
+ * point, so the student learns C♯ and D♭ are one key.
+ */
+export interface AnswerChoice {
+  pitchClass: number;
+  accidental: Accidental;
+  /** True when this key has a second name, so the UI can pair the buttons. */
+  enharmonic: boolean;
 }
 
 export interface Stats {
@@ -80,10 +96,21 @@ export function accuracy(stats: Stats): number {
   return stats.asked === 0 ? 0 : stats.correct / stats.asked;
 }
 
-/** Pitch classes offered as answer buttons, in chromatic order. */
-export function choicesFor(includeBlackKeys: boolean): number[] {
-  const all = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-  return includeBlackKeys ? all : all.filter((pc) => isWhiteKey(pc));
+/**
+ * The answer menu, in chromatic order: seven naturals, plus both spellings of
+ * each black key when black keys are in play (seventeen buttons in total).
+ */
+export function choicesFor(includeBlackKeys: boolean): AnswerChoice[] {
+  const choices: AnswerChoice[] = [];
+  for (let pc = 0; pc < 12; pc++) {
+    if (isWhiteKey(pc)) {
+      choices.push({ pitchClass: pc, accidental: 'sharp', enharmonic: false });
+    } else if (includeBlackKeys) {
+      choices.push({ pitchClass: pc, accidental: 'sharp', enharmonic: true });
+      choices.push({ pitchClass: pc, accidental: 'flat', enharmonic: true });
+    }
+  }
+  return choices;
 }
 
 function pickKind(mode: QuizMode, random: () => number): QuestionKind {
@@ -119,7 +146,8 @@ export function createQuestion(
 
 /**
  * Grade an answer. For `name-the-key` the answer is a pitch class (which button
- * was pressed); for `find-the-note` it is the MIDI number of the key clicked.
+ * was pressed) — either spelling of a black key grades the same, since they
+ * name one key. For `find-the-note` it is the MIDI number of the key clicked.
  */
 export function checkAnswer(
   question: Question,

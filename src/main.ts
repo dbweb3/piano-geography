@@ -3,13 +3,15 @@
 import './style.css';
 import { AudioEngine } from './audio.js';
 import { Keyboard } from './keyboard.js';
-import { bothNames, noteName, pitchClass, pitchClassName } from './notes.js';
+import { fullNoteName, noteName, pitchClass, pitchClassName } from './notes.js';
+import type { Accidental } from './notes.js';
 import {
   accuracy,
   checkAnswer,
   createQuestion,
   emptyStats,
   recordAnswer,
+  type AnswerChoice,
   type Question,
   type QuizSettings,
   type Stats,
@@ -50,6 +52,7 @@ class App {
     replay: must<HTMLButtonElement>('#replay'),
     next: must<HTMLButtonElement>('#next'),
     reset: must<HTMLButtonElement>('#reset'),
+    modeToggle: must<HTMLFieldSetElement>('#mode-toggle'),
     settingsToggle: must<HTMLButtonElement>('#settings-toggle'),
     settingsDialog: must<HTMLDialogElement>('#settings-dialog'),
     settingsForm: must<HTMLFormElement>('#settings-form'),
@@ -67,6 +70,7 @@ class App {
     this.audio.enabled = this.settings.sound;
 
     this.buildRangeOptions();
+    this.syncModeToggle();
     this.el.next.addEventListener('click', () => this.nextQuestion());
     this.el.replay.addEventListener('click', () => this.replay());
     this.el.reset.addEventListener('click', () => this.resetScore());
@@ -74,8 +78,11 @@ class App {
     this.el.settingsForm.addEventListener('change', () => this.applySettingsForm());
     this.el.answers.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-pc]');
-      if (button) this.onAnswerButton(Number(button.dataset['pc']));
+      if (button) {
+        this.onAnswerButton(Number(button.dataset['pc']), button.dataset['acc'] as Accidental);
+      }
     });
+    this.el.modeToggle.addEventListener('change', () => this.applyModeToggle());
     document.addEventListener('keydown', (event) => this.onKeydown(event));
 
     // Any interaction is a valid gesture to unlock audio.
@@ -127,23 +134,44 @@ class App {
   }
 
   private renderAnswerButtons(question: Question): void {
-    const buttons = question.choices.map((pc) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'answer';
-      button.dataset['pc'] = String(pc);
-      button.textContent =
-        this.settings.accidentals === 'both' ? bothNames(pc) : pitchClassName(pc, question.accidental);
-      return button;
+    // Consecutive choices sharing a pitch class are the two names of one black
+    // key; they are wrapped together so they read as a single key, two names.
+    const groups: AnswerChoice[][] = [];
+    for (const choice of question.choices) {
+      const last = groups.at(-1);
+      if (last && last[0]!.pitchClass === choice.pitchClass) last.push(choice);
+      else groups.push([choice]);
+    }
+
+    const nodes = groups.map((group) => {
+      const buttons = group.map((choice) => this.createAnswerButton(choice));
+      if (buttons.length === 1) return buttons[0]!;
+
+      const pair = document.createElement('div');
+      pair.className = 'answer-pair';
+      pair.append(...buttons);
+      return pair;
     });
-    this.el.answers.replaceChildren(...buttons);
+
+    this.el.answers.replaceChildren(...nodes);
+  }
+
+  private createAnswerButton(choice: AnswerChoice): HTMLButtonElement {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'answer';
+    button.dataset['pc'] = String(choice.pitchClass);
+    button.dataset['acc'] = choice.accidental;
+    if (choice.enharmonic) button.dataset['enharmonic'] = 'true';
+    button.textContent = pitchClassName(choice.pitchClass, choice.accidental);
+    return button;
   }
 
   // ------------------------------------------------------------------ answers
 
-  private onAnswerButton(pc: number): void {
+  private onAnswerButton(pc: number, accidental: Accidental): void {
     if (this.answered || this.question?.kind !== 'name-the-key') return;
-    this.grade(pc);
+    this.grade(pc, accidental);
   }
 
   private onKeyPress(midi: number): void {
@@ -151,7 +179,11 @@ class App {
     this.grade(midi);
   }
 
-  private grade(answer: number): void {
+  /**
+   * `spelling` is the name the student actually chose, which can differ from
+   * the question's own spelling now that both are on offer.
+   */
+  private grade(answer: number, spelling?: Accidental): void {
     const question = this.question;
     if (!question) return;
 
@@ -166,7 +198,12 @@ class App {
 
     this.revealOnKeyboard(question, answer, result.correct);
     this.markAnswerButtons(question, answer, result.correct);
-    this.el.feedback.textContent = this.feedbackText(question, answer, result.correct);
+    this.el.feedback.textContent = this.feedbackText(
+      question,
+      answer,
+      result.correct,
+      spelling ?? question.accidental,
+    );
     this.el.feedback.dataset['tone'] = result.correct ? 'correct' : 'wrong';
 
     if (result.correct) {
@@ -213,14 +250,23 @@ class App {
     }
   }
 
-  private feedbackText(question: Question, answer: number, correct: boolean): string {
+  private feedbackText(
+    question: Question,
+    answer: number,
+    correct: boolean,
+    spelling: Accidental,
+  ): string {
     const target = noteName(question.midi, { accidental: question.accidental, withOctave: true });
 
-    if (correct) return `Correct — ${target}.`;
+    if (correct) {
+      // Name both spellings of a black key, so the equivalence is stated
+      // outright rather than left for the student to infer.
+      return `Correct — ${fullNoteName(question.midi)}.`;
+    }
 
     if (question.kind === 'name-the-key') {
-      const picked = pitchClassName(answer, question.accidental);
-      return `Not quite — you picked ${picked}, but that key is ${target}.`;
+      const picked = pitchClassName(answer, spelling);
+      return `Not quite — you picked ${picked}, but that key is ${fullNoteName(question.midi)}.`;
     }
 
     const played = noteName(answer, { accidental: question.accidental, withOctave: true });
@@ -309,7 +355,6 @@ class App {
   private syncSettingsForm(): void {
     const form = this.el.settingsForm;
     const fields = form.elements;
-    (fields.namedItem('mode') as HTMLSelectElement).value = this.settings.mode;
     (fields.namedItem('accidentals') as HTMLSelectElement).value = this.settings.accidentals;
 
     const preset =
@@ -327,8 +372,6 @@ class App {
     const fields = this.el.settingsForm.elements;
     const previousRange = [this.settings.lowMidi, this.settings.highMidi] as const;
 
-    this.settings.mode = (fields.namedItem('mode') as HTMLSelectElement)
-      .value as QuizSettings['mode'];
     this.settings.accidentals = (fields.namedItem('accidentals') as HTMLSelectElement)
       .value as QuizSettings['accidentals'];
 
@@ -354,6 +397,20 @@ class App {
         this.settings.accidentals === 'flats' ? 'flat' : 'sharp',
       );
     }
+    this.nextQuestion();
+  }
+
+  private syncModeToggle(): void {
+    for (const input of this.el.modeToggle.querySelectorAll<HTMLInputElement>('input[name="quizmode"]')) {
+      input.checked = input.value === this.settings.mode;
+    }
+  }
+
+  private applyModeToggle(): void {
+    const picked = this.el.modeToggle.querySelector<HTMLInputElement>('input[name="quizmode"]:checked');
+    if (!picked) return;
+    this.settings.mode = picked.value as QuizSettings['mode'];
+    saveSettings(this.settings);
     this.nextQuestion();
   }
 

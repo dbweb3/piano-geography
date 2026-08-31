@@ -28,6 +28,25 @@
         <div class="stat"><span class="stat__value" id="stat-best">0</span><span class="stat__label">best</span></div>
       </section>
 
+      <fieldset class="modes" id="mode-toggle">
+        <legend class="visually-hidden">Question type</legend>
+        <label class="modes__option">
+          <input type="radio" name="quizmode" value="name-the-key" />
+          <span>Key given</span>
+          <small>name it</small>
+        </label>
+        <label class="modes__option">
+          <input type="radio" name="quizmode" value="find-the-note" />
+          <span>Note given</span>
+          <small>find it</small>
+        </label>
+        <label class="modes__option">
+          <input type="radio" name="quizmode" value="mixed" />
+          <span>Mixed</span>
+          <small>both</small>
+        </label>
+      </fieldset>
+
       <section class="prompt" aria-live="polite">
         <p class="prompt__instruction" id="prompt-instruction"></p>
         <p class="prompt__subject" id="prompt-subject" hidden></p>
@@ -57,16 +76,10 @@
       <h2 class="settings__title">Settings</h2>
       <form id="settings-form" class="settings__form">
         <label class="field">
-          <span class="field__label">Quiz mode</span>
-          <select name="mode">
-            <option value="mixed">Mixed — both directions</option>
-            <option value="name-the-key">Name the key</option>
-            <option value="find-the-note">Find the note</option>
-          </select>
-        </label>
-
-        <label class="field">
-          <span class="field__label">Black keys spelled as</span>
+          <span class="field__label">
+            Black keys spelled as
+            <small>prompts &amp; key labels; the answer menu always shows both</small>
+          </span>
           <select name="accidentals">
             <option value="sharps">Sharps — C♯</option>
             <option value="flats">Flats — D♭</option>
