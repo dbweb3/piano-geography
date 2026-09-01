@@ -156,13 +156,14 @@ no server, no runtime dependencies.
 `.github/workflows/deploy.yml` publishes it to GitHub Pages on every push to
 `main`. It needs Pages switched on once: **Settings → Pages → Build and
 deployment → Source: GitHub Actions**. The site then serves from
-`https://dbweb3.github.io/piano-geography/`.
+`https://dbweb3.github.io/piano-geography-note-names/`.
 
-A project site lives under a subpath, which the workflow passes as `BASE_PATH`.
-To reproduce that build locally:
+A project site lives under a subpath, which the workflow passes as `BASE_PATH`,
+reading the name from `GITHUB_REPOSITORY` so that renaming the repo cannot
+break the deployed asset URLs. To reproduce that build locally:
 
 ```sh
-BASE_PATH=/piano-geography/ npm run build && npm run preview
+BASE_PATH=/piano-geography-note-names/ npm run build && npm run preview
 ```
 
 Serving from a domain root (a custom domain, or any other static host) needs no

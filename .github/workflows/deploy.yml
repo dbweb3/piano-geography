@@ -28,10 +28,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
-        env:
-          # Project sites are served from /<repo>/, not the domain root.
-          BASE_PATH: /piano-geography/
+      # Project sites are served from /<repo>/, not the domain root. Taking the
+      # name from GITHUB_REPOSITORY rather than hardcoding it means renaming the
+      # repo cannot silently break every asset URL on the deployed page.
+      - run: BASE_PATH="/${GITHUB_REPOSITORY#*/}/" npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
